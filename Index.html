@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b1120">
+<title>A6400 심도 & 노출 연동 시뮬레이터</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #131c31;
+    --card-2: #0f172a;
+    --border: #26334d;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --primary: #38bdf8;
+    --primary-bg: rgba(56, 189, 248, 0.14);
+    --good: #34d399;
+    --good-bg: rgba(52, 211, 153, 0.14);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --danger: #f87171;
+    --danger-bg: rgba(248, 113, 113, 0.14);
+    --ff: #f59e0b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", sans-serif;
+    line-height: 1.4;
+    padding: 14px 12px 48px;
+  }
+  .app { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  header {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 2px 2px 4px;
+  }
+  header h1 { margin: 0; font-size: 17px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+  header .sub { font-size: 11px; color: var(--muted); }
+  .pill-btn {
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 7px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: 0.15s; white-space: nowrap;
+  }
+  .pill-btn:hover { border-color: var(--primary); }
+  .pill-btn.active { background: var(--primary-bg); border-color: var(--primary); color: var(--primary); }
+  .pill-btn.warn-active { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    letter-spacing: 0.02em; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+
+  /* 렌즈 탭 */
+  .lens-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  @media (min-width: 680px) { .lens-grid { grid-template-columns: repeat(4, 1fr); } }
+  .lens-btn {
+    text-align: left; border: 1px solid var(--border); background: var(--card-2);
+    color: var(--text); padding: 10px 11px; border-radius: 10px; cursor: pointer;
+    transition: 0.15s; display: flex; flex-direction: column; gap: 3px;
+  }
+  .lens-btn .l-name { font-size: 13px; font-weight: 700; }
+  .lens-btn .l-meta { font-size: 11px; color: var(--muted); }
+  .lens-btn.active {
+    border-color: var(--primary); background: var(--primary-bg);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25) inset;
+  }
+  .lens-note {
+    margin-top: 9px; font-size: 11.5px; color: var(--muted);
+    background: var(--card-2); border: 1px dashed var(--border);
+    padding: 8px 10px; border-radius: 8px; display: flex; gap: 8px;
+    justify-content: space-between; align-items: center; flex-wrap: wrap;
+  }
+
+  /* 메인 2단 레이아웃 */
+  .main-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 820px) { .main-grid { grid-template-columns: 1.05fr 0.95fr; } }
+
+  /* 슬라이더 */
+  .control-block {
+    background: var(--card-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+  }
+  .control-block:last-child { margin-bottom: 0; }
+  .ctrl-top {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px;
+  }
+  .ctrl-label { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .ctrl-val { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+  .ctrl-sub { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .lock-btn {
+    border: 1px solid var(--border); background: transparent; color: var(--muted);
+    padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .lock-btn.locked { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+  .step-row { display: flex; align-items: center; gap: 8px; }
+  .step-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font-size: 16px; font-weight: 700;
+    cursor: pointer; flex-shrink: 0; line-height: 1;
+  }
+  .step-btn:active { background: var(--border); }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+    background: #1e293b; border-radius: 99px; outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 20px; height: 20px;
+    border-radius: 50%; background: var(--primary); border: 2px solid #0b1120;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.6);
+  }
+  .locked-block input[type="range"]::-webkit-slider-thumb { background: var(--warn); }
+
+  /* 씬 EV 프리셋 */
+  .scene-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+  /* EV 미터 */
+  .meter-wrap {
+    margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+    background: var(--card-2); border: 1px solid var(--border);
+  }
+  .meter-head { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 5px; }
+  .meter-bar {
+    position: relative; height: 8px; border-radius: 99px;
+    background: linear-gradient(90deg, #1d4ed8 0%, #334155 48%, #334155 52%, #b91c1c 100%);
+  }
+  .meter-center {
+    position: absolute; left: 50%; top: -2px; width: 2px; height: 12px;
+    background: var(--good); transform: translateX(-50%);
+  }
+  .meter-needle {
+    position: absolute; top: -3px; width: 6px; height: 14px; border-radius: 3px;
+    background: #fff; transform: translateX(-50%); transition: left 0.12s;
+    box-shadow: 0 0 6px rgba(255,255,255,0.6);
+  }
+
+  /* 경고 배너 */
+  .alerts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .alert {
+    font-size: 12px; padding: 8px 10px; border-radius: 8px; font-weight: 600;
+    display: flex; align-items: flex-start; gap: 7px;
+  }
+  .alert.ok { background: var(--good-bg); color: var(--good); border: 1px solid rgba(52,211,153,0.3); }
+  .alert.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(251,191,36,0.35); }
+  .alert.danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(248,113,113,0.4); }
+
+  /* DoF 수치 카드 */
+  .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+  .stat-box {
+    background: var(--card-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 11px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); }
+  .stat-val { font-size: 17px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+  /* 구도 & 보케 미리보기 */
+  .preview-stage {
+    position: relative; width: 100%; aspect-ratio: 3 / 2;
+    border-radius: 10px; overflow: hidden; border: 1px solid var(--border);
+    background: #070b14; display: flex; align-items: center; justify-content: center;
+  }
+  .preview-bg {
+    position: absolute; inset: -24px;
+    background:
+      radial-gradient(circle at 18% 28%, rgba(251, 191, 36, 0.85) 0 14px, transparent 15px),
+      radial-gradient(circle at 78% 24%, rgba(56, 189, 248, 0.8) 0 18px, transparent 19px),
+      radial-gradient(circle at 86% 68%, rgba(244, 114, 182, 0.7) 0 15px, transparent 16px),
+      radial-gradient(circle at 26% 74%, rgba(52, 211, 153, 0.72) 0 12px, transparent 13px),
+      radial-gradient(circle at 52% 20%, rgba(251, 146, 60, 0.65) 0 11px, transparent 12px),
+      linear-gradient(180deg, #172554 0%, #0f172a 58%, #1e293b 100%);
+    transition: filter 0.2s ease;
+  }
+  .preview-frame-box {
+    position: relative; width: 100%; height: 100%;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .crop-45-overlay {
+    position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+    height: 100%; aspect-ratio: 4 / 5;
+    border: 2px dashed rgba(251, 191, 36, 0.9);
+    box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.48);
+    pointer-events: none;
+  }
+  .crop-45-overlay.portrait-mode {
+    width: 100%; height: auto; top: 50%; bottom: auto; left: 0;
+    transform: translateY(-50%); aspect-ratio: 4 / 5;
+  }
+  .crop-tag {
+    position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; font-weight: 700; color: var(--warn);
+    background: rgba(11, 17, 32, 0.85); padding: 2px 6px; border-radius: 4px;
+    white-space: nowrap;
+  }
+  .subject-svg {
+    position: relative; z-index: 2; width: auto; transition: height 0.15s ease;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.65));
+  }
+  .frame-dim {
+    position: absolute; bottom: 6px; right: 8px; z-index: 3;
+    font-size: 10.5px; background: rgba(11,17,32,0.82); padding: 3px 7px;
+    border-radius: 5px; color: var(--text); font-variant-numeric: tabular-nums;
+  }
+
+  /* 설정 드로어 */
+  details summary {
+    cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--muted);
+    user-select: none; list-style: none; display: flex; align-items: center; gap: 6px;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  .settings-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px; margin-top: 12px;
+  }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select {
+    width: 100%; background: var(--card-2); border: 1px solid var(--border);
+    color: var(--text); padding: 7px 9px; border-radius: 8px; font-size: 13px;
+  }
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: var(--primary); color: #0b1120; font-weight: 700; font-size: 12.5px;
+    padding: 8px 14px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s; z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+  .footer-note { font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>📷 A6400 심도·노출 연동 시뮬레이터</h1>
+      <div class="sub">APS-C 1.5× · IBIS 없음 · 기본 CoC <span id="hdr-coc">0.020</span>mm · 4:5 인스타 크롭 가이드</div>
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button class="pill-btn" id="btn-manual-mode" onclick="toggleManualMode()">연동 모드: ON (A 우선)</button>
+      <button class="pill-btn" onclick="copyCurrentPreset()">📋 현재 세팅 복사</button>
+    </div>
+  </header>
+
+  <!-- 렌즈 선택 -->
+  <section class="card">
+    <div class="card-title">
+      <span>1. 장착 렌즈 선택</span>
+      <span id="lens-extra-controls" style="display:flex; gap:6px; align-items:center;"></span>
+    </div>
+    <div class="lens-grid" id="lens-grid"></div>
+    <div class="lens-note" id="lens-note"></div>
+  </section>
+
+  <!-- 메인 그리드 -->
+  <div class="main-grid">
+    <!-- 좌측: 노출 삼각형 & 씬 EV -->
+    <section class="card">
+      <div class="card-title">
+        <span>2. 촬영 상황(EV) & 노출 삼각형 연동</span>
+        <span id="target-ev-badge" style="color:var(--primary); font-variant-numeric:tabular-nums;">EV 14.0</span>
+      </div>
+
+      <div class="scene-row" id="scene-presets"></div>
+
+      <div class="control-block">
+        <div class="ctrl-top">
+          <span class="ctrl-label">☀️ 현장 밝기 (EV<sub>100</sub>)</span>
+          <span class="ctrl-val"><span id="val-scene-ev">14.0</span><span class="ctrl-sub" id="lbl-scene-desc">흐린 주간</span></span>
+        </div>
+        <div class="step-row">
+          <button class="step-btn" onclick="nudgeEv(-0.5)">−</button>
+          <input type="range" id="rng-scene-ev" min="-4" max="17" step="0.5" value="14">
+          <button class="step-btn" onclick="nudgeEv(0.5)">+</button>
+        </div>
+        <div class="chip-row" style="margin-top:8px; align-items:center;">
+          <span style="font-size:11px; color:var(--muted);">노출 보정:</span>
+          <button class="pill-btn" data-bias="-1" onclick="setBias(-1)">-1.0</button>
+          <button class="pill-btn" data-bias="-0.7" onclick="setBias(-0.7)">-0.7</button>
+          <button class="pill-btn" data-bias="-0.3" onclick="setBias(-0.3)">-0.3</button>
+          <button class="pill-btn active" data-bias="0" onclick="setBias(0)">0.0</button>
+          <button class="pill-btn" data-bias="0.3" onclick="setBias(0.3)">+0.3</button>
+        </div>
+        <div class="chip-row" style="align-items:center;">
+          <span style="font-size:11px; color:var(--muted);">필터 감광:</span>
+          <select id="sel-filter" style="background:var(--card); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:4px 8px; font-size:11.5px;">
+            <option value="0">없음 (0 EV)</option>
+            <option value="-1.5">CPL 추정 (-1.5 EV)</option>
+            <option value="-2">ND4 (-2 EV)</option>
+            <option value="-3">ND8 (-3 EV)</option>
+            <option value="-6">ND64 (-6 EV)</option>
+            <option value="-10">ND1000 (-10 EV)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 줌 초점거리 (SEL18135 전용) -->
+      <div class="control-block" id="focal-block" style="display:none;">
+        <div class="ctrl-top">
+          <span class="ctrl-label">🔭 초점거리 (줌)</span>
+          <span class="ctrl-val"><span id="val-focal">35</span>mm <span class="ctrl-sub">(환산 <span id="val-focal-eq">52.5</span>mm)</span></span>
+        </div>
+        <div class="step-row">
+          <button class="step-btn" onclick="nudgeFocal(-5)">−</button>
+          <input type="range" id="rng-focal" min="18" max="135" step="1" value="35">
+          <button class="step-btn" onclick="nudgeFocal(5)">+</button>
+        </div>
+        <div class="chip-row">
+          <button class="pill-btn" onclick="setFocal(18)">18mm</button>
+          <button class="pill-btn" onclick="setFocal(24)">24mm</button>
+          <button class="pill-btn" onclick="setFocal(35)">35mm</button>
+          <button class="pill-btn" onclick="setFocal(50)">50mm</button>
+          <button class="pill-btn" onclick="setFocal(85)">85mm</button>
+          <button class="pill-btn" onclick="setFocal(135)">135mm</button>
+        </div>
+      </div>
+
+      <!-- 조리개 -->
+      <div class="control-block" id="blk-aperture">
+        <div class="ctrl-top">
+          <span class="ctrl-label">◎ 조리개 (Aperture) <span id="ap-step-tag" class="ctrl-sub">1/3스톱</span></span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="ctrl-val" id="val-aperture">f/4.0</span>
+            <button class="lock-btn" id="lock-aperture" onclick="toggleLock('aperture')">🔓 연동</button>
+          </div>
+        </div>
+        <div class="step-row">
+          <button class="step-btn" onclick="stepSlider('aperture', -1)">−</button>
+          <input type="range" id="rng-aperture" min="0" max="10" step="1" value="0">
+          <button class="step-btn" onclick="stepSlider('aperture', 1)">+</button>
+        </div>
+      </div>
+
+      <!-- 셔터스피드 -->
+      <div class="control-block" id="blk-shutter">
+        <div class="ctrl-top">
+          <span class="ctrl-label">⏱ 셔터스피드 (SS) <span class="ctrl-sub" id="safe-ss-tag">안전 ≥ 1/80</span></span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="ctrl-val" id="val-shutter">1/250</span>
+            <button class="lock-btn" id="lock-shutter" onclick="toggleLock('shutter')">🔓 연동</button>
+          </div>
+        </div>
+        <div class="step-row">
+          <button class="step-btn" onclick="stepSlider('shutter', -1)">−</button>
+          <input type="range" id="rng-shutter" min="0" max="51" step="1" value="39">
+          <button class="step-btn" onclick="stepSlider('shutter', 1)">+</button>
+        </div>
+      </div>
+
+      <!-- ISO -->
+      <div class="control-block" id="blk-iso">
+        <div class="ctrl-top">
+          <span class="ctrl-label">🎞 ISO 감도 <span class="ctrl-sub" id="iso-limit-tag">상한 3200</span></span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="ctrl-val" id="val-iso">100</span>
+            <button class="lock-btn" id="lock-iso" onclick="toggleLock('iso')">🔓 연동</button>
+          </div>
+        </div>
+        <div class="step-row">
+          <button class="step-btn" onclick="stepSlider('iso', -1)">−</button>
+          <input type="range" id="rng-iso" min="0" max="30" step="1" value="0">
+          <input type="hidden" id="hid-iso">
+          <button class="step-btn" onclick="stepSlider('iso', 1)">+</button>
+        </div>
+      </div>
+
+      <!-- EV 미터 -->
+      <div class="meter-wrap">
+        <div class="meter-head">
+          <span>노출 게이지 (목표 EV 대비)</span>
+          <strong id="meter-text" style="color:var(--good); font-variant-numeric:tabular-nums;">±0.0 EV (적정)</strong>
+        </div>
+        <div class="meter-bar">
+          <div class="meter-center"></div>
+          <div class="meter-needle" id="meter-needle" style="left:50%;"></div>
+        </div>
+      </div>
+
+      <!-- 경고/안내 -->
+      <div class="alerts" id="alerts-area"></div>
+    </section>
+
+    <!-- 우측: 초점 거리, 심도(DoF) 시각화 & 구도/보케 미리보기 -->
+    <section class="card">
+      <div class="card-title">
+        <span>3. 초점 거리 & 피사계 심도(DoF)</span>
+        <button class="pill-btn" style="padding:4px 9px; font-size:11px;" onclick="setHyperfocal()">과초점(H)으로 이동</button>
+      </div>
+
+      <div class="control-block" style="margin-bottom:10px;">
+        <div class="ctrl-top">
+          <span class="ctrl-label">🎯 피사체 거리 (MFD <span id="lbl-mfd">0.45</span>m)</span>
+          <span class="ctrl-val"><span id="val-dist">3.00</span>m</span>
+        </div>
+        <div class="step-row">
+          <button class="step-btn" onclick="nudgeDist(-35)">−</button>
+          <input type="range" id="rng-dist" min="0" max="1000" step="1" value="480">
+          <button class="step-btn" onclick="nudgeDist(35)">+</button>
+        </div>
+        <div class="chip-row">
+          <button class="pill-btn" onclick="setDist(0.6)">0.6m</button>
+          <button class="pill-btn" onclick="setDist(1.5)">1.5m</button>
+          <button class="pill-btn" onclick="setDist(3)">3m</button>
+          <button class="pill-btn" onclick="setDist(5)">5m</button>
+          <button class="pill-btn" onclick="setDist(10)">10m</button>
+          <button class="pill-btn" onclick="setDist(25)">25m</button>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">선명 구간 (근 ~ 원)</div>
+          <div class="stat-val" id="stat-range" style="color:var(--good);">2.4 ~ 4.0m</div>
+          <div class="stat-sub" id="stat-ratio">앞 41% / 뒤 59%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">총 심도 (DoF)</div>
+          <div class="stat-val" id="stat-total">1.60m</div>
+          <div class="stat-sub" id="stat-blur">배경 흐림 지수 1.2×</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">과초점 거리 (H)</div>
+          <div class="stat-val" id="stat-hyper">15.3m</div>
+          <div class="stat-sub">H에 맞추면 H/2 ~ ∞ 선명</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">프레임 크기 (초점면)</div>
+          <div class="stat-val" id="stat-fov">2.0 × 1.3m</div>
+          <div class="stat-sub" id="stat-fov-45">4:5 크롭 시 가로 1.1m</div>
+        </div>
+      </div>
+
+      <!-- SVG DoF 그래프 -->
+      <div style="background:var(--card-2); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:4px;">
+          <span>심도 구간 다이어그램 (A6400 실제)</span>
+          <span id="ff-legend" style="display:none; color:var(--ff);">--- 경통 FF 눈금 (0.030mm)</span>
+        </div>
+        <svg id="dof-svg" viewBox="0 0 420 112" width="100%" style="display:block;"></svg>
+      </div>
+
+      <!-- 구도 & 보케 미리보기 -->
+      <div class="card-title" style="margin-bottom:6px;">
+        <span>4. 구도 & 4:5 인스타 크롭 · 배경 흐림 감각</span>
+        <div style="display:flex; gap:5px;">
+          <button class="pill-btn active" id="btn-ori-land" style="padding:3px 8px; font-size:11px;" onclick="setOrientation('landscape')">가로 3:2</button>
+          <button class="pill-btn" id="btn-ori-port" style="padding:3px 8px; font-size:11px;" onclick="setOrientation('portrait')">세로 2:3</button>
+        </div>
+      </div>
+      <div class="preview-stage" id="preview-stage">
+        <div class="preview-bg" id="preview-bg"></div>
+        <div class="preview-frame-box">
+          <svg class="subject-svg" id="subject-svg" viewBox="0 0 120 220" height="120">
+            <circle cx="60" cy="36" r="22" fill="#e2e8f0"/>
+            <path d="M22 108 C22 72 98 72 98 108 L104 214 L72 214 L60 156 L48 214 L16 214 Z" fill="#cbd5e1"/>
+          </svg>
+          <div class="crop-45-overlay" id="crop-overlay">
+            <span class="crop-tag" id="crop-tag">4:5 크롭</span>
+          </div>
+          <div class="frame-dim" id="frame-dim">1.7m 성인 기준 · 배경 흐림</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 세부 기준 설정 (확인 필요 항목을 직접 입력/저장) -->
+  <section class="card">
+    <details>
+      <summary>⚙️ 개인 기준 설정 (CoC, 실사용 ISO 상한, 손떨림 안전 규칙 — 브라우저에 자동 저장)</summary>
+      <div class="settings-grid">
+        <div class="field">
+          <label>착란원 CoC (mm)</label>
+          <select id="cfg-coc" onchange="saveAndApplySettings()">
+            <option value="0.02">0.020mm (표준 APS-C)</option>
+            <option value="0.019">0.019mm (엄격/고해상)</option>
+            <option value="0.016">0.016mm (1:1 크롭 기준)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>안전 셔터스피드 규칙 (환산 화각 기준)</label>
+          <select id="cfg-safe-rule" onchange="saveAndApplySettings()">
+            <option value="1.0">여유 (1 / 환산화각)</option>
+            <option value="1.25">표준 (1 / 환산×1.25, 권장)</option>
+            <option value="2.0">보수적 (1 / 환산×2)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Auto ISO / 경고 상한 (주간)</label>
+          <select id="cfg-iso-day" onchange="saveAndApplySettings()"></select>
+        </div>
+        <div class="field">
+          <label>Auto ISO / 경고 상한 (실내)</label>
+          <select id="cfg-iso-indoor" onchange="saveAndApplySettings()"></select>
+        </div>
+        <div class="field">
+          <label>Auto ISO / 경고 상한 (야간)</label>
+          <select id="cfg-iso-night" onchange="saveAndApplySettings()"></select>
+        </div>
+        <div class="field">
+          <label>SEL18135 OSS 보정 효과 (스톱)</label>
+          <select id="cfg-oss-stops" onchange="saveAndApplySettings()">
+            <option value="2">2.0 스톱 (보수적)</option>
+            <option value="2.5">2.5 스톱 (표준)</option>
+            <option value="3">3.0 스톱 (적극)</option>
+          </select>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <div class="footer-note">
+    물리 초점거리와 착란원 기반 광학 공식 계산치입니다. 실제 현장 측광과 미세 차이가 있을 수 있으니 히스토그램과 함께 참고하세요.
+  </div>
+</div>
+
+<div class="toast" id="toast">클립보드에 복사되었습니다</div>
+
+<script>
+const CONFIG = {
+  sensorW: 23.5,
+  sensorH: 15.6,
+  cropFactor: 1.5,
+  flashSyncSec: 1 / 160,
+  lenses: [
+    {
+      id: "sony_18_135_oss",
+      shortName: "Sony 18-135",
+      name: "Sony E 18-135mm F3.5-5.6 OSS",
+      type: "zoom",
+      minF: 18, maxF: 135,
+      maxApWide: 3.5, maxApTele: 5.6,
+      minApWide: 22, minApTele: 36,
+      step: "1/3",
+      mfd: 0.45,
+      filter: 55,
+      focus: "AF",
+      oss: true,
+      barrelDof: false,
+      barrelFF: false,
+      note: "주력 줌 · 55mm 필터 · OSS 탑재 (조리개 구간은 18~135mm 근사 보간)"
+    },
+    {
+      id: "viltrox_33_14",
+      shortName: "Viltrox 33/1.4",
+      name: "Viltrox 33mm F1.4 AF",
+      type: "prime",
+      focal: 33,
+      maxAp: 1.4, minAp: 16,
+      step: "1/3",
+      mfd: 0.40,
+      filter: 52,
+      focus: "AF",
+      oss: false,
+      barrelDof: false,
+      barrelFF: false,
+      note: "환산 49.5mm 표준화각 · 52mm 필터 · AF · 바디 제어 1/3스톱 기준"
+    },
+    {
+      id: "7artisans_35_14_ii",
+      shortName: "7Artisans 35/1.4 II",
+      name: "7Artisans 35mm F1.4 Mark II",
+      type: "prime",
+      focal: 35,
+      maxAp: 1.4, minAp: 16,
+      step: "1/3",
+      mfd: 0.35,
+      filter: 46,
+      focus: "MF",
+      oss: false,
+      barrelDof: true,
+      barrelFF: false,
+      note: "환산 52.5mm · 46mm 필터 · MF(무단 조리개) · 최단 0.35m"
+    },
+    {
+      id: "takumar_50_14_m42",
+      shortName: "Takumar 50/1.4",
+      name: "Pentax M42 SMC Takumar 50mm F1.4",
+      type: "prime",
+      focal: 50,
+      maxAp: 1.4, minAp: 16,
+      step: "1/2",
+      mfd: 0.45,
+      filter: 49,
+      focus: "MF",
+      oss: false,
+      barrelDof: true,
+      barrelFF: true,
+      note: "환산 75mm 준망원 · M42 어댑터(무접점 시 EXIF f0.0 기록) · 경통 FF 심도 눈금 주의"
+    }
+  ],
+  scenes: [
+    { id: "arch_sun", label: "☀️ 주간 건축·야외", ev: 15, desc: "맑은 낮 직사광", zone: "day" },
+    { id: "arch_cloud", label: "⛅ 흐린 주간 스냅", ev: 13.5, desc: "밝은 그늘/구름", zone: "day" },
+    { id: "golden", label: "🌇 골든아워/일몰", ev: 11, desc: "해질녘 사광", zone: "day" },
+    { id: "indoor", label: "🏠 실내/카페", ev: 7.5, desc: "일반 실내 조명", zone: "indoor" },
+    { id: "night_street", label: "🌃 야간 거리 스냅", ev: 5, desc: "상가/가로등 밝음", zone: "night" },
+    { id: "night_dark", label: "🌙 어두운 야경", ev: 2, desc: "삼각대 권장 영역", zone: "night" }
+  ]
+};
+
+const APERTURE_13 = [1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0, 5.6, 6.3, 7.1, 8.0, 9.0, 10, 11, 13, 14, 16, 18, 20, 22, 25, 29, 32, 36];
+const APERTURE_12 = [1.4, 1.7, 2.0, 2.4, 2.8, 3.3, 4.0, 4.8, 5.6, 6.7, 8.0, 9.5, 11, 13, 16];
+const APERTURE_1  = [1.4, 2.0, 2.8, 4.0, 5.6, 8.0, 11, 16];
+
+const SHUTTER_STOPS = [
+  { v: 30, l: '30"' }, { v: 25, l: '25"' }, { v: 20, l: '20"' }, { v: 15, l: '15"' },
+  { v: 13, l: '13"' }, { v: 10, l: '10"' }, { v: 8, l: '8"' }, { v: 6, l: '6"' },
+  { v: 5, l: '5"' }, { v: 4, l: '4"' }, { v: 3.2, l: '3.2"' }, { v: 2.5, l: '2.5"' },
+  { v: 2, l: '2"' }, { v: 1.6, l: '1.6"' }, { v: 1.3, l: '1.3"' }, { v: 1, l: '1"' },
+  { v: 0.8, l: '0.8"' }, { v: 0.6, l: '0.6"' }, { v: 0.5, l: '0.5"' }, { v: 0.4, l: '0.4"' },
+  { v: 1/3, l: '1/3' }, { v: 1/4, l: '1/4' }, { v: 1/5, l: '1/5' }, { v: 1/6, l: '1/6' },
+  { v: 1/8, l: '1/8' }, { v: 1/10, l: '1/10' }, { v: 1/13, l: '1/13' }, { v: 1/15, l: '1/15' },
+  { v: 1/20, l: '1/20' }, { v: 1/25, l: '1/25' }, { v: 1/30, l: '1/30' }, { v: 1/40, l: '1/40' },
+  { v: 1/50, l: '1/50' }, { v: 1/60, l: '1/60' }, { v: 1/80, l: '1/80' }, { v: 1/100, l: '1/100' },
+  { v: 1/125, l: '1/125' }, { v: 1/160, l: '1/160' }, { v: 1/200, l: '1/200' }, { v: 1/250, l: '1/250' },
+  { v: 1/320, l: '1/320' }, { v: 1/400, l: '1/400' }, { v: 1/500, l: '1/500' }, { v: 1/640, l: '1/640' },
+  { v: 1/800, l: '1/800' }, { v: 1/1000, l: '1/1000' }, { v: 1/1250, l: '1/1250' }, { v: 1/1600, l: '1/1600' },
+  { v: 1/2000, l: '1/2000' }, { v: 1/2500, l: '1/2500' }, { v: 1/3200, l: '1/3200' }, { v: 1/4000, l: '1/4000' }
+];
+
+const ISO_STOPS = [100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 16000, 20000, 25600, 32000, 40000, 51200, 64000, 80000, 102400];
+
+const state = {
+  lensId: "sony_18_135_oss",
+  focal: 35,
+  ossOn: true,
+  takumarStep: "1/2",
+  sceneEv: 13.5,
+  evBias: 0,
+  filterEv: 0,
+  aperture: 5.6,
+  shutterSec: 1 / 250,
+  iso: 100,
+  distM: 3.0,
+  orientation: "landscape",
+  manualMode: false,
+  locks: { aperture: false, shutter: false, iso: false },
+  prefs: {
+    coc: 0.02,
+    safeRule: 1.25,
+    isoDay: 800,
+    isoIndoor: 3200,
+    isoNight: 6400,
+    ossStops: 2.5
+  }
+};
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem("a6400_sim_v1");
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved.prefs) Object.assign(state.prefs, saved.prefs);
+      if (saved.lensId && CONFIG.lenses.some(l => l.id === saved.lensId)) state.lensId = saved.lensId;
+      if (saved.takumarStep) state.takumarStep = saved.takumarStep;
+      if (typeof saved.ossOn === "boolean") state.ossOn = saved.ossOn;
+    }
+  } catch (e) {}
+}
+
+function savePrefs() {
+  try {
+    localStorage.setItem("a6400_sim_v1", JSON.stringify({
+      prefs: state.prefs,
+      lensId: state.lensId,
+      takumarStep: state.takumarStep,
+      ossOn: state.ossOn
+    }));
+  } catch (e) {}
+}
+
+function getLens() {
+  return CONFIG.lenses.find(l => l.id === state.lensId);
+}
+
+function nearestLogIndex(arr, target) {
+  let best = 0, bestDiff = Infinity;
+  const lt = Math.log2(target);
+  for (let i = 0; i < arr.length; i++) {
+    const d = Math.abs(Math.log2(arr[i]) - lt);
+    if (d < bestDiff) { bestDiff = d; best = i; }
+  }
+  return best;
+}
+
+function nearestShutterIndex(sec) {
+  return nearestLogIndex(SHUTTER_STOPS.map(s => s.v), Math.min(30, Math.max(1/4000, sec)));
+}
+
+function getApertureList(lens, focal) {
+  let base = APERTURE_13;
+  if (lens.id === "takumar_50_14_m42") {
+    base = state.takumarStep === "1" ? APERTURE_1 : APERTURE_12;
+  }
+  let minA, maxA;
+  if (lens.type === "zoom") {
+    const t = (Math.log(focal) - Math.log(lens.minF)) / (Math.log(lens.maxF) - Math.log(lens.minF));
+    const rawMin = lens.maxApWide * Math.pow(lens.maxApTele / lens.maxApWide, t);
+    const rawMax = lens.minApWide * Math.pow(lens.minApTele / lens.minApWide, t);
+    minA = base[nearestLogIndex(base, rawMin)];
+    maxA = base[nearestLogIndex(base, rawMax)];
+  } else {
+    minA = lens.maxAp;
+    maxA = lens.minAp;
+  }
+  return base.filter(a => a >= minA - 0.001 && a <= maxA + 0.001);
+}
+
+function getActiveSceneZone() {
+  if (state.sceneEv >= 10) return "day";
+  if (state.sceneEv >= 6) return "indoor";
+  return "night";
+}
+
+function getUsableIsoLimit() {
+  const z = getActiveSceneZone();
+  return z === "day" ? state.prefs.isoDay : (z === "indoor" ? state.prefs.isoIndoor : state.prefs.isoNight);
+}
+
+function getSafeShutterSec(lens, focal) {
+  const equiv = focal * CONFIG.cropFactor;
+  let baseSafe = 1 / (equiv * state.prefs.safeRule);
+  if (lens.oss && state.ossOn) {
+    baseSafe = Math.min(0.25, baseSafe * Math.pow(2, state.prefs.ossStops));
+  }
+  return SHUTTER_STOPS[nearestShutterIndex(baseSafe)].v;
+}
+
+function getTargetEv() {
+  return (state.sceneEv + state.filterEv) - state.evBias;
+}
+
+function getActualEv() {
+  return Math.log2((state.aperture * state.aperture) / state.shutterSec) - Math.log2(state.iso / 100);
+}
+
+function solveCoupled(changed) {
+  const lens = getLens();
+  const focal = lens.type === "zoom" ? state.focal : lens.focal;
+  const apList = getApertureList(lens, focal);
+  state.aperture = apList[nearestLogIndex(apList, state.aperture)];
+  const evT = getTargetEv();
+  const safeSec = getSafeShutterSec(lens, focal);
+  const autoIsoMax = getUsableIsoLimit();
+
+  if (state.manualMode) {
+    renderAll();
+    return;
+  }
+
+  const snapAp = v => apList[nearestLogIndex(apList, Math.min(apList[apList.length - 1], Math.max(apList[0], v)))];
+  const snapSs = v => SHUTTER_STOPS[nearestShutterIndex(v)].v;
+  const snapIso = v => ISO_STOPS[nearestLogIndex(ISO_STOPS, Math.min(102400, Math.max(100, v)))];
+
+  const solveSs = (N, iso) => (N * N) / ((iso / 100) * Math.pow(2, evT));
+  const solveIso = (N, t) => 100 * (N * N) / (t * Math.pow(2, evT));
+  const solveAp = (t, iso) => Math.sqrt(t * (iso / 100) * Math.pow(2, evT));
+
+  if (changed === "aperture" || changed === "ev" || changed === "lens") {
+    if (state.locks.shutter && !state.locks.iso) {
+      state.iso = snapIso(solveIso(state.aperture, state.shutterSec));
+    } else if (state.locks.iso && !state.locks.shutter) {
+      state.shutterSec = snapSs(solveSs(state.aperture, state.iso));
+    } else {
+      // 스마트 A 모드: ISO 100 우선 -> 안전 셔터 도달 시 ISO 자동 상향
+      const tAt100 = solveSs(state.aperture, 100);
+      if (tAt100 <= safeSec * 1.02) {
+        state.iso = 100;
+        state.shutterSec = snapSs(tAt100);
+      } else {
+        // 안전 셔터스피드보다 빠르거나 같은 가장 느린 스톱 선택
+        let safeIdx = nearestShutterIndex(safeSec);
+        if (SHUTTER_STOPS[safeIdx].v > safeSec * 1.05 && safeIdx < SHUTTER_STOPS.length - 1) safeIdx++;
+        const tSafe = SHUTTER_STOPS[safeIdx].v;
+        const isoNeed = solveIso(state.aperture, tSafe);
+        if (isoNeed <= autoIsoMax) {
+          state.shutterSec = tSafe;
+          state.iso = snapIso(isoNeed);
+        } else {
+          state.iso = snapIso(autoIsoMax);
+          state.shutterSec = snapSs(solveSs(state.aperture, state.iso));
+        }
+      }
+    }
+  } else if (changed === "shutter") {
+    if (state.locks.aperture && !state.locks.iso) {
+      state.iso = snapIso(solveIso(state.aperture, state.shutterSec));
+    } else if (state.locks.iso && !state.locks.aperture) {
+      state.aperture = snapAp(solveAp(state.shutterSec, state.iso));
+    } else {
+      const idealAp = solveAp(state.shutterSec, state.iso);
+      const clampedAp = snapAp(idealAp);
+      state.aperture = clampedAp;
+      if (idealAp < apList[0] * 0.96 || idealAp > apList[apList.length - 1] * 1.04) {
+        state.iso = snapIso(solveIso(state.aperture, state.shutterSec));
+      }
+    }
+  } else if (changed === "iso") {
+    if (state.locks.shutter && !state.locks.aperture) {
+      state.aperture = snapAp(solveAp(state.shutterSec, state.iso));
+    } else {
+      state.shutterSec = snapSs(solveSs(state.aperture, state.iso));
+    }
+  }
+
+  renderAll();
+}
+
+function calcDoF(f, N, c, sMm) {
+  const h = (f * f) / (N * c);
+  const H = h + f;
+  const dn = (sMm * h) / (H + sMm - 2 * f);
+  const df = (sMm >= H) ? Infinity : (sMm * h) / (H - sMm);
+  const total = (df === Infinity) ? Infinity : (df - dn);
+  const bInf = (sMm <= f) ? 10 : (f * f) / (N * (sMm - f));
+  return { H, dn, df, total, bInf };
+}
+
+function fmtDist(mm) {
+  if (mm === Infinity) return "∞";
+  const m = mm / 1000;
+  if (m < 1) return `${(m * 100).toFixed(0)}cm`;
+  if (m < 10) return `${m.toFixed(2)}m`;
+  return `${m.toFixed(1)}m`;
+}
+
+function distToSlider(d, mfd) {
+  const clamped = Math.min(50, Math.max(mfd, d));
+  return Math.round(1000 * Math.log(clamped / mfd) / Math.log(50 / mfd));
+}
+function sliderToDist(pos, mfd) {
+  return mfd * Math.pow(50 / mfd, pos / 1000);
+}
+
+function formatShutter(sec) {
+  return SHUTTER_STOPS[nearestShutterIndex(sec)].l;
+}
+
+function getSceneDesc(ev) {
+  if (ev >= 15) return "맑은 직사광";
+  if (ev >= 13) return "밝은 흐린 날";
+  if (ev >= 11) return "골든아워/그늘";
+  if (ev >= 9) return "일몰 직후/창가";
+  if (ev >= 6.5) return "일반 실내 조명";
+  if (ev >= 4) return "야간 가로등/상가";
+  if (ev >= 1) return "어두운 야경";
+  return "극저조도/별밤";
+}
+
+function renderLensGrid() {
+  const grid = document.getElementById("lens-grid");
+  grid.innerHTML = CONFIG.lenses.map(l => `
+    <button class="lens-btn ${l.id === state.lensId ? 'active' : ''}" onclick="selectLens('${l.id}')">
+      <span class="l-name">${l.shortName}</span>
+      <span class="l-meta">${l.type === 'zoom' ? '18-135mm F3.5-5.6' : `${l.focal}mm F${l.maxAp}`} · ${l.focus}${l.oss ? ' · OSS' : ''}</span>
+    </button>
+  `).join("");
+}
+
+function renderScenePresets() {
+  const wrap = document.getElementById("scene-presets");
+  wrap.innerHTML = CONFIG.scenes.map(s => `
+    <button class="pill-btn ${Math.abs(state.sceneEv - s.ev) < 0.01 ? 'active' : ''}" onclick="setSceneEv(${s.ev})">${s.label}</button>
+  `).join("");
+}
+
+function renderAll() {
+  const lens = getLens();
+  const focal = lens.type === "zoom" ? state.focal : lens.focal;
+  const apList = getApertureList(lens, focal);
+  const safeSec = getSafeShutterSec(lens, focal);
+  const usableIso = getUsableIsoLimit();
+
+  renderLensGrid();
+  renderScenePresets();
+
+  document.getElementById("hdr-coc").textContent = state.prefs.coc.toFixed(3);
+  document.getElementById("lens-note").innerHTML = `<span>ℹ️ ${lens.note}</span><span>필터 구경 Ø${lens.filter}mm</span>`;
+
+  // 렌즈 전용 컨트롤
+  const extra = document.getElementById("lens-extra-controls");
+  if (lens.oss) {
+    extra.innerHTML = `<button class="pill-btn ${state.ossOn ? 'active' : ''}" style="padding:4px 9px; font-size:11px;" onclick="toggleOss()">OSS ${state.ossOn ? 'ON (+' + state.prefs.ossStops + 'EV)' : 'OFF'}</button>`;
+  } else if (lens.id === "takumar_50_14_m42") {
+    extra.innerHTML = `
+      <button class="pill-btn ${state.takumarStep === '1/2' ? 'active' : ''}" style="padding:3px 8px; font-size:11px;" onclick="setTakumarStep('1/2')">1/2스톱</button>
+      <button class="pill-btn ${state.takumarStep === '1' ? 'active' : ''}" style="padding:3px 8px; font-size:11px;" onclick="setTakumarStep('1')">1스톱</button>
+    `;
+  } else {
+    extra.innerHTML = `<span style="font-size:11px; color:var(--muted);">손떨림 보정 없음</span>`;
+  }
+
+  // 줌 컨트롤 표시
+  document.getElementById("focal-block").style.display = lens.type === "zoom" ? "block" : "none";
+  if (lens.type === "zoom") {
+    document.getElementById("rng-focal").value = state.focal;
+    document.getElementById("val-focal").textContent = state.focal;
+    document.getElementById("val-focal-eq").textContent = (state.focal * CONFIG.cropFactor).toFixed(1);
+  }
+
+  // EV 표시
+  document.getElementById("val-scene-ev").textContent = state.sceneEv.toFixed(1);
+  document.getElementById("rng-scene-ev").value = state.sceneEv;
+  document.getElementById("lbl-scene-desc").textContent = getSceneDesc(state.sceneEv);
+  document.getElementById("target-ev-badge").textContent = `유효 목표 EV ${getTargetEv().toFixed(1)}`;
+  document.getElementById("sel-filter").value = String(state.filterEv);
+
+  document.querySelectorAll("[data-bias]").forEach(btn => {
+    btn.classList.toggle("active", Math.abs(parseFloat(btn.dataset.bias) - state.evBias) < 0.05);
+  });
+
+  // 조리개 슬라이더
+  const rngAp = document.getElementById("rng-aperture");
+  rngAp.min = 0; rngAp.max = apList.length - 1;
+  const apIdx = nearestLogIndex(apList, state.aperture);
+  state.aperture = apList[apIdx];
+  rngAp.value = apIdx;
+  document.getElementById("val-aperture").textContent = `f/${state.aperture}`;
+  document.getElementById("ap-step-tag").textContent = lens.id === "takumar_50_14_m42" ? `${state.takumarStep}스톱` : "1/3스톱";
+
+  // 셔터 슬라이더
+  const ssIdx = nearestShutterIndex(state.shutterSec);
+  state.shutterSec = SHUTTER_STOPS[ssIdx].v;
+  document.getElementById("rng-shutter").value = ssIdx;
+  document.getElementById("val-shutter").textContent = SHUTTER_STOPS[ssIdx].l;
+  document.getElementById("safe-ss-tag").textContent = `안전 ≥ ${formatShutter(safeSec)}`;
+
+  // ISO 슬라이더
+  const isoIdx = nearestLogIndex(ISO_STOPS, state.iso);
+  state.iso = ISO_STOPS[isoIdx];
+  document.getElementById("rng-iso").value = isoIdx;
+  document.getElementById("val-iso").textContent = state.iso;
+  document.getElementById("iso-limit-tag").textContent = `권장 상한 ${usableIso}`;
+
+  // 잠금 버튼 UI
+  ["aperture", "shutter", "iso"].forEach(k => {
+    const btn = document.getElementById(`lock-${k}`);
+    const blk = document.getElementById(`blk-${k}`);
+    btn.classList.toggle("locked", state.locks[k] && !state.manualMode);
+    blk.classList.toggle("locked-block", state.locks[k] && !state.manualMode);
+    btn.textContent = state.manualMode ? "수동" : (state.locks[k] ? "🔒 고정" : "🔓 연동");
+  });
+
+  const modeBtn = document.getElementById("btn-manual-mode");
+  modeBtn.textContent = state.manualMode ? "M 수동 모드 (자유 비교)" : "연동 모드: ON (A 우선)";
+  modeBtn.classList.toggle("warn-active", state.manualMode);
+  modeBtn.classList.toggle("active", !state.manualMode);
+
+  // 노출 미터
+  const diff = getTargetEv() - getActualEv(); // + 과노출, - 노출부족
+  const meterPct = Math.max(0, Math.min(100, 50 + (diff / 3) * 50));
+  document.getElementById("meter-needle").style.left = `${meterPct}%`;
+  const mText = document.getElementById("meter-text");
+  if (Math.abs(diff) <= 0.2) {
+    mText.textContent = `±0.0 EV (적정)`;
+    mText.style.color = "var(--good)";
+  } else {
+    mText.textContent = `${diff > 0 ? '+' : ''}${diff.toFixed(1)} EV (${diff > 0 ? '밝음/과노출' : '어두움/부족'})`;
+    mText.style.color = Math.abs(diff) >= 1.0 ? "var(--danger)" : "var(--warn)";
+  }
+
+  // 경고/팁
+  const alerts = [];
+  if (diff > 0.35) alerts.push({ t: "danger", m: `⚠️ 과노출 (+${diff.toFixed(1)} EV): A6400 최고 셔터 1/4000s 한계이거나 세팅이 너무 밝습니다. 조리개를 조이거나 ND 필터를 사용하세요.` });
+  if (diff < -0.35) alerts.push({ t: "danger", m: `⚠️ 노출 부족 (${diff.toFixed(1)} EV): 최저 셔터(30s) 또는 ISO 한계에 걸렸습니다. 벌브(Bulb) 또는 삼각대를 고려하세요.` });
+  if (state.shutterSec > safeSec * 1.06) {
+    alerts.push({ t: "warn", m: `✋ 손떨림 주의: 현재 ${formatShutter(state.shutterSec)}s (권장 안전 속도 ${formatShutter(safeSec)}s 이상). ISO를 올리거나 조리개를 열고, 삼각대를 사용하세요.` });
+  }
+  if (state.iso > usableIso) {
+    alerts.push({ t: "warn", m: `🌫 노이즈 주의: ISO ${state.iso} (현재 상황 권장 상한 ${usableIso} 초과). RawTherapee 디노이즈 보정 염두 또는 조리개 개방 권장.` });
+  }
+  if (state.shutterSec < CONFIG.flashSyncSec - 0.0001 && !lens.oss) {
+    // 정보성 안내 없음 (일반 주간엔 무방)
+  }
+  if (lens.id === "takumar_50_14_m42") {
+    alerts.push({ t: "ok", m: `🔧 M42 무접점 안내: A6400에 EXIF가 f/0.0으로 기록됩니다. 아래 [세팅 복사]로 값을 메모해 두세요.` });
+  }
+  if (alerts.length === 0) {
+    alerts.push({ t: "ok", m: `✅ 안정적인 촬영 세팅입니다. RawTherapee 하이라이트 보호가 필요하면 노출 보정 -0.3 EV를 눌러보세요.` });
+  }
+  document.getElementById("alerts-area").innerHTML = alerts.map(a => `<div class="alert ${a.t}">${a.m}</div>`).join("");
+
+  // 거리 & DoF
+  state.distM = Math.max(lens.mfd, Math.min(50, state.distM));
+  document.getElementById("lbl-mfd").textContent = lens.mfd.toFixed(2);
+  document.getElementById("val-dist").textContent = state.distM < 10 ? state.distM.toFixed(2) : state.distM.toFixed(1);
+  document.getElementById("rng-dist").value = distToSlider(state.distM, lens.mfd);
+
+  const sMm = state.distM * 1000;
+  const dof = calcDoF(focal, state.aperture, state.prefs.coc, sMm);
+  const dofFF = calcDoF(focal, state.aperture, 0.030, sMm);
+
+  document.getElementById("stat-range").textContent = `${fmtDist(dof.dn)} ~ ${fmtDist(dof.df)}`;
+  if (dof.df === Infinity) {
+    document.getElementById("stat-total").textContent = "∞ (무한대)";
+    document.getElementById("stat-ratio").textContent = `앞 ${fmtDist(sMm - dof.dn)} ~ 뒤 무한대`;
+  } else {
+    const front = sMm - dof.dn;
+    const back = dof.df - sMm;
+    const fp = Math.round((front / dof.total) * 100);
+    document.getElementById("stat-total").textContent = fmtDist(dof.total);
+    document.getElementById("stat-ratio").textContent = `앞 ${fp}% / 뒤 ${100 - fp}%`;
+  }
+  const blurRatio = dof.bInf / state.prefs.coc;
+  document.getElementById("stat-blur").textContent = blurRatio < 1.2 ? `배경 선명 (${blurRatio.toFixed(1)}×)` : `배경 흐림 지수 ${blurRatio.toFixed(1)}×`;
+  document.getElementById("stat-hyper").textContent = fmtDist(dof.H);
+
+  // 초점면 프레임 크기 (가로/세로 반영)
+  const fw = state.orientation === "landscape" ? CONFIG.sensorW : CONFIG.sensorH;
+  const fh = state.orientation === "landscape" ? CONFIG.sensorH : CONFIG.sensorW;
+  const planeW = state.distM * (fw / focal);
+  const planeH = state.distM * (fh / focal);
+  document.getElementById("stat-fov").textContent = `${planeW.toFixed(2)} × ${planeH.toFixed(2)}m`;
+
+  if (state.orientation === "landscape") {
+    const cropW = planeH * (4 / 5);
+    document.getElementById("stat-fov-45").textContent = `4:5 크롭 시 가로 ${cropW.toFixed(2)}m`;
+  } else {
+    const cropH = planeW * (5 / 4);
+    document.getElementById("stat-fov-45").textContent = `4:5 크롭 시 세로 ${cropH.toFixed(2)}m`;
+  }
+
+  renderDofSvg(sMm, dof, dofFF, lens.barrelFF);
+  renderPreview(planeH, planeW, blurRatio);
+}
+
+function renderDofSvg(sMm, dof, dofFF, showFF) {
+  const svg = document.getElementById("dof-svg");
+  document.getElementById("ff-legend").style.display = showFF ? "inline" : "none";
+
+  const maxTarget = dof.df === Infinity ? sMm * 2.2 : Math.max(dof.df * 1.15, sMm * 1.6);
+  const maxMm = Math.min(50000, Math.max(2500, maxTarget));
+  const x0 = 28, x1 = 404, w = x1 - x0;
+  const toX = mm => x0 + Math.min(1, Math.max(0, mm / maxMm)) * w;
+
+  const dnX = toX(dof.dn);
+  const dfX = dof.df === Infinity ? x1 : toX(dof.df);
+  const sX = toX(sMm);
+  const ffDnX = toX(dofFF.dn);
+  const ffDfX = dofFF.df === Infinity ? x1 : toX(dofFF.df);
+
+  let ticks = "";
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const mm = (maxMm / steps) * i;
+    const tx = toX(mm);
+    ticks += `<line x1="${tx}" y1="78" x2="${tx}" y2="85" stroke="#334155" stroke-width="1"/>
+              <text x="${tx}" y="99" font-size="10" fill="#94a3b8" text-anchor="middle">${i === 0 ? '0m' : fmtDist(mm)}</text>`;
+  }
+
+  const ffBar = showFF ? `
+    <rect x="${ffDnX}" y="30" width="${Math.max(3, ffDfX - ffDnX)}" height="36" rx="4"
+      fill="rgba(245, 158, 11, 0.14)" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
+  ` : "";
+
+  const infArrow = dof.df === Infinity
+    ? `<polygon points="${x1},48 ${x1-9},42 ${x1-9},54" fill="#34d399"/><text x="${x1-2}" y="23" font-size="11" fill="#34d399" text-anchor="end">∞ 무한대</text>`
+    : "";
+
+  svg.innerHTML = `
+    <line x1="${x0}" y1="78" x2="${x1}" y2="78" stroke="#334155" stroke-width="1.5"/>
+    ${ticks}
+    ${ffBar}
+    <rect x="${dnX}" y="38" width="${Math.max(3, dfX - dnX)}" height="20" rx="4" fill="rgba(52, 211, 153, 0.45)" stroke="#34d399" stroke-width="1.5"/>
+    <line x1="${sX}" y1="22" x2="${sX}" y2="76" stroke="#38bdf8" stroke-width="2.5"/>
+    <circle cx="${sX}" cy="20" r="4" fill="#38bdf8"/>
+    <text x="${sX}" y="13" font-size="10.5" font-weight="700" fill="#38bdf8" text-anchor="middle">초점 ${fmtDist(sMm)}</text>
+    <rect x="6" y="42" width="16" height="14" rx="2" fill="#475569"/>
+    <polygon points="22,46 27,43 27,55 22,52" fill="#64748b"/>
+    ${infArrow}
+  `;
+}
+
+function renderPreview(planeH, planeW, blurRatio) {
+  const stage = document.getElementById("preview-stage");
+  const overlay = document.getElementById("crop-overlay");
+  const tag = document.getElementById("crop-tag");
+
+  const isLand = state.orientation === "landscape";
+  stage.style.aspectRatio = isLand ? "3 / 2" : "2 / 3";
+  stage.style.maxWidth = isLand ? "100%" : "290px";
+  stage.style.margin = isLand ? "0" : "0 auto";
+  overlay.classList.toggle("portrait-mode", !isLand);
+  tag.textContent = isLand ? "4:5 세로크롭 (폭 많이 잘림)" : "4:5 크롭 (여유)";
+
+  // 1.7m 성인 기준 프레임 높이 대비 비율
+  const stageH = stage.clientHeight || 220;
+  const subPx = Math.min(stageH * 2.2, Math.max(24, (1.7 / planeH) * stageH));
+  document.getElementById("subject-svg").setAttribute("height", subPx.toFixed(0));
+
+  const blurPx = Math.min(20, Math.max(0, (blurRatio - 0.8) * 1.45));
+  document.getElementById("preview-bg").style.filter = `blur(${blurPx.toFixed(1)}px)`;
+  document.getElementById("frame-dim").textContent = `1.7m 성인 기준 · 블러 ${blurPx.toFixed(0)}px`;
+}
+
+/* --- 액션 핸들러 --- */
+function selectLens(id) {
+  state.lensId = id;
+  const lens = getLens();
+  const focal = lens.type === "zoom" ? state.focal : lens.focal;
+  state.distM = Math.max(lens.mfd, state.distM);
+  const apList = getApertureList(lens, focal);
+  if (state.aperture < apList[0]) state.aperture = apList[0];
+  savePrefs();
+  solveCoupled("lens");
+}
+
+function toggleOss() {
+  state.ossOn = !state.ossOn;
+  savePrefs();
+  solveCoupled("lens");
+}
+
+function setTakumarStep(st) {
+  state.takumarStep = st;
+  savePrefs();
+  solveCoupled("lens");
+}
+
+function setSceneEv(ev) {
+  state.sceneEv = ev;
+  solveCoupled("ev");
+}
+
+function nudgeEv(delta) {
+  state.sceneEv = Math.min(17, Math.max(-4, state.sceneEv + delta));
+  solveCoupled("ev");
+}
+
+function setBias(b) {
+  state.evBias = b;
+  solveCoupled("ev");
+}
+
+function setFocal(f) {
+  state.focal = f;
+  solveCoupled("lens");
+}
+
+function nudgeFocal(d) {
+  state.focal = Math.min(135, Math.max(18, state.focal + d));
+  solveCoupled("lens");
+}
+
+function setDist(m) {
+  state.distM = Math.max(getLens().mfd, Math.min(50, m));
+  renderAll();
+}
+
+function nudgeDist(deltaPos) {
+  const mfd = getLens().mfd;
+  const cur = distToSlider(state.distM, mfd);
+  state.distM = sliderToDist(Math.max(0, Math.min(1000, cur + deltaPos)), mfd);
+  renderAll();
+}
+
+function setHyperfocal() {
+  const lens = getLens();
+  const f = lens.type === "zoom" ? state.focal : lens.focal;
+  const dof = calcDoF(f, state.aperture, state.prefs.coc, state.distM * 1000);
+  state.distM = Math.min(50, Math.max(lens.mfd, dof.H / 1000));
+  renderAll();
+  showToast(`과초점 ${fmtDist(dof.H)}로 맞췄습니다`);
+}
+
+function setOrientation(ori) {
+  state.orientation = ori;
+  document.getElementById("btn-ori-land").classList.toggle("active", ori === "landscape");
+  document.getElementById("btn-ori-port").classList.toggle("active", ori === "portrait");
+  renderAll();
+}
+
+function toggleManualMode() {
+  state.manualMode = !state.manualMode;
+  renderAll();
+}
+
+function toggleLock(key) {
+  if (state.manualMode) return;
+  const lockedCount = Object.values(state.locks).filter(Boolean).length;
+  if (!state.locks[key] && lockedCount >= 2) {
+    showToast("최대 2개까지만 고정할 수 있습니다");
+    return;
+  }
+  state.locks[key] = !state.locks[key];
+  renderAll();
+}
+
+function stepSlider(key, delta) {
+  if (key === "aperture") {
+    const lens = getLens();
+    const apList = getApertureList(lens, lens.type === "zoom" ? state.focal : lens.focal);
+    const idx = Math.max(0, Math.min(apList.length - 1, nearestLogIndex(apList, state.aperture) + delta));
+    state.aperture = apList[idx];
+    if (state.locks.aperture && !state.manualMode) state.locks.aperture = false;
+    solveCoupled("aperture");
+  } else if (key === "shutter") {
+    const idx = Math.max(0, Math.min(SHUTTER_STOPS.length - 1, nearestShutterIndex(state.shutterSec) + delta));
+    state.shutterSec = SHUTTER_STOPS[idx].v;
+    if (state.locks.shutter && !state.manualMode) state.locks.shutter = false;
+    solveCoupled("shutter");
+  } else if (key === "iso") {
+    const idx = Math.max(0, Math.min(ISO_STOPS.length - 1, nearestLogIndex(ISO_STOPS, state.iso) + delta));
+    state.iso = ISO_STOPS[idx];
+    if (state.locks.iso && !state.manualMode) state.locks.iso = false;
+    solveCoupled("iso");
+  }
+}
+
+function copyCurrentPreset() {
+  const lens = getLens();
+  const f = lens.type === "zoom" ? state.focal : lens.focal;
+  const dof = calcDoF(f, state.aperture, state.prefs.coc, state.distM * 1000);
+  const txt = `[A6400] ${lens.shortName} (${f}mm) | f/${state.aperture} · ${formatShutter(state.shutterSec)}s · ISO ${state.iso} | EV ${state.sceneEv} (보정 ${state.evBias >= 0 ? '+' : ''}${state.evBias}) | 초점 ${state.distM.toFixed(2)}m (심도 ${fmtDist(dof.dn)}~${fmtDist(dof.df)}, H=${fmtDist(dof.H)})`;
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => showToast("현재 세팅을 복사했습니다"));
+  else showToast(txt);
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function populateIsoSelects() {
+  const opts = [400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
+  ["cfg-iso-day", "cfg-iso-indoor", "cfg-iso-night"].forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.innerHTML = opts.map(v => `<option value="${v}">ISO ${v}</option>`).join("");
+    el.value = i === 0 ? state.prefs.isoDay : (i === 1 ? state.prefs.isoIndoor : state.prefs.isoNight);
+  });
+  document.getElementById("cfg-coc").value = String(state.prefs.coc);
+  document.getElementById("cfg-safe-rule").value = String(state.prefs.safeRule);
+  document.getElementById("cfg-oss-stops").value = String(state.prefs.ossStops);
+}
+
+function saveAndApplySettings() {
+  state.prefs.coc = parseFloat(document.getElementById("cfg-coc").value);
+  state.prefs.safeRule = parseFloat(document.getElementById("cfg-safe-rule").value);
+  state.prefs.isoDay = parseInt(document.getElementById("cfg-iso-day").value, 10);
+  state.prefs.isoIndoor = parseInt(document.getElementById("cfg-iso-indoor").value, 10);
+  state.prefs.isoNight = parseInt(document.getElementById("cfg-iso-night").value, 10);
+  state.prefs.ossStops = parseFloat(document.getElementById("cfg-oss-stops").value);
+  savePrefs();
+  solveCoupled("ev");
+}
+
+/* 이벤트 연결 */
+document.getElementById("rng-scene-ev").addEventListener("input", e => {
+  state.sceneEv = parseFloat(e.target.value);
+  solveCoupled("ev");
+});
+document.getElementById("sel-filter").addEventListener("change", e => {
+  state.filterEv = parseFloat(e.target.value);
+  solveCoupled("ev");
+});
+document.getElementById("rng-focal").addEventListener("input", e => {
+  state.focal = parseInt(e.target.value, 10);
+  solveCoupled("lens");
+});
+document.getElementById("rng-aperture").addEventListener("input", e => {
+  const lens = getLens();
+  const apList = getApertureList(lens, lens.type === "zoom" ? state.focal : lens.focal);
+  state.aperture = apList[parseInt(e.target.value, 10)];
+  if (state.locks.aperture && !state.manualMode) state.locks.aperture = false;
+  solveCoupled("aperture");
+});
+document.getElementById("rng-shutter").addEventListener("input", e => {
+  state.shutterSec = SHUTTER_STOPS[parseInt(e.target.value, 10)].v;
+  if (state.locks.shutter && !state.manualMode) state.locks.shutter = false;
+  solveCoupled("shutter");
+});
+document.getElementById("rng-iso").addEventListener("input", e => {
+  state.iso = ISO_STOPS[parseInt(e.target.value, 10)];
+  if (state.locks.iso && !state.manualMode) state.locks.iso = false;
+  solveCoupled("iso");
+});
+document.getElementById("rng-dist").addEventListener("input", e => {
+  state.distM = sliderToDist(parseInt(e.target.value, 10), getLens().mfd);
+  renderAll();
+});
+
+loadPrefs();
+populateIsoSelects();
+solveCoupled("lens");
+</script>
+</body>
+</html>
